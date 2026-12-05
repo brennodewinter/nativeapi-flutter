@@ -353,35 +353,32 @@ std::shared_ptr<Window> WindowManager::GetCurrent() {
     return nullptr;
   }
 
-  // Try to get the focused window
-  GdkSeat* seat = gdk_display_get_default_seat(display);
-  if (seat) {
-    GdkDevice* keyboard = gdk_seat_get_keyboard(seat);
-    if (keyboard) {
-      GdkWindow* focused_window = gdk_device_get_window_at_position(keyboard, nullptr, nullptr);
-      if (focused_window) {
-        WindowId window_id = GetOrCreateWindowId(focused_window);
-        return Get(window_id);
-      }
-    }
-  }
-
-  // Fallback: get the first visible window
+  GdkWindow* active = nullptr;
+  GdkWindow* visible = nullptr;
+  GdkWindow* realised = nullptr;
   GList* toplevels = gtk_window_list_toplevels();
-  for (GList* l = toplevels; l != nullptr; l = l->next) {
-    GtkWindow* gtk_window = GTK_WINDOW(l->data);
-    if (gtk_widget_get_visible(GTK_WIDGET(gtk_window))) {
-      GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(gtk_window));
-      if (gdk_window) {
-        WindowId window_id = GetOrCreateWindowId(gdk_window);
-        g_list_free(toplevels);
-        return Get(window_id);
-      }
+  for (GList* item = toplevels; item != nullptr; item = item->next) {
+    auto* widget = GTK_WIDGET(item->data);
+    GdkWindow* window = gtk_widget_get_window(widget);
+    if (!window || gdk_window_is_destroyed(window)) {
+      continue;
+    }
+    if (gtk_window_is_active(GTK_WINDOW(widget))) {
+      active = window;
+      break;
+    }
+    if (!visible && gtk_widget_get_visible(widget)) {
+      visible = window;
+    }
+    if (!realised) {
+      realised = window;
     }
   }
   g_list_free(toplevels);
 
-  return nullptr;
+  // Flutter can ask before its first frame has shown the realised window.
+  GdkWindow* current = active ? active : (visible ? visible : realised);
+  return current ? Get(GetOrCreateWindowId(current)) : nullptr;
 }
 
 void WindowManager::SetWillShowHook(std::optional<WindowWillShowHook> hook) {

@@ -158,17 +158,7 @@ void Window::Blur() {
 bool Window::IsFocused() const {
   if (!pimpl_->gdk_window_)
     return false;
-  // Check if this window is the focus window of its display
-  GdkDisplay* display = gdk_window_get_display(pimpl_->gdk_window_);
-  GdkSeat* seat = gdk_display_get_default_seat(display);
-  if (seat) {
-    GdkDevice* keyboard = gdk_seat_get_keyboard(seat);
-    if (keyboard) {
-      GdkWindow* focus_window = gdk_device_get_window_at_position(keyboard, nullptr, nullptr);
-      return focus_window == pimpl_->gdk_window_;
-    }
-  }
-  return false;
+  return (gdk_window_get_state(pimpl_->gdk_window_) & GDK_WINDOW_STATE_FOCUSED) != 0;
 }
 
 void Window::Show() {
